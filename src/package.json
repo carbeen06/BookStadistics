@@ -1,0 +1,9 @@
+{
+  "name": "reading-wrapped",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Goodreads Wrapped, stats, library, goal tracker and data cleaner",
+  "scripts": {
+    "dev": "npx serve ."
+  }
+}
