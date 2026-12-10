@@ -7,7 +7,7 @@ const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&+v.slice(0,4)>=1900&&+v.slice(0,4
 
 function applyFixes(){
   const out=[];
-  raw.forEach(b=>{
+  [...raw,...mineLoad()].forEach(b=>{
     const f=fixes[ckey(b)];
     if(!f){out.push(b);return}
     const o={...b};

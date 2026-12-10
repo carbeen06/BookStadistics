@@ -14,7 +14,7 @@ package.json          optional: `npm run dev` serves it locally
 ```
 
 ## Use it
-1. On Goodreads: **My Books → Import and export → Export Library**
+1. On Goodreads: **My Books c→ Import and export → Export Library**
 2. Open the site and drop in the CSV
 3. Pick a period (this month, last month, last 30 days, any year, all time) and use the bottom tabs:
    - **Wrapped**: scrollable story plus a 1080x1920 Instagram-story image

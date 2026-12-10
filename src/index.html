@@ -1,93 +1,79 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#8b6fd6">
-    <title>My Reading Wrapped</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>"
-    >
-
-    <!-- Load typography and chart/CSV libraries used by the app. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@400;700;800&display=swap"
-      rel="stylesheet"
-    >
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <link rel="stylesheet" href="styles.css">
-    <link rel="manifest" href="manifest.webmanifest">
-  </head>
-
-  <body>
-    <!-- The header and navigation appear after a CSV has been loaded. -->
-    <header class="hide" id="hd">
-      <div class="logo">📚 Reading Wrapped</div>
-      <select id="period" aria-label="Period"></select>
-      <button class="ic" id="reset" title="Load another file" aria-label="Load another file">
-        ↺
-      </button>
-    </header>
-
-    <main>
-      <!-- Initial screen for selecting or dropping a Goodreads export. -->
-      <section id="land" class="view">
-        <div class="box">
-          <h1>Your reading life, all in one place.</h1>
-          <p>
-            Upload your Goodreads export to get a Wrapped story, stats for any period, your full
-            library and a reading goal. Your file stays in your browser.
-          </p>
-          <ol class="steps">
-            <li>On goodreads.com open <b>My Books</b></li>
-            <li>Click <b>Import and export</b>, then <b>Export Library</b></li>
-            <li>Download the CSV and drop it below</li>
-          </ol>
-          <div id="drop">
-            <p style="margin: 0 0 12px">
-              Drop <b>goodreads_library_export.csv</b> here
-            </p>
-            <label class="btn" style="cursor: pointer">
-              Choose file
-              <input id="file" type="file" accept=".csv" hidden>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <!-- App views are filled with content by app.js after CSV parsing. -->
-      <div id="wrapped" class="view hide"></div>
-      <div id="stats" class="view hide"></div>
-      <div id="lib" class="view hide"></div>
-      <div id="goal" class="view hide"></div>
-      <div id="clean" class="view hide"></div>
-    </main>
-
-    <!-- Navigation switches between the generated app views. -->
-    <nav class="hide" id="nv">
-      <button data-v="wrapped" class="on"><span>✨</span>Wrapped</button>
-      <button data-v="stats"><span>📊</span>Stats</button>
-      <button data-v="lib"><span>📚</span>Library</button>
-      <button data-v="goal"><span>🎯</span>Goal</button>
-      <button data-v="clean"><span>🧹</span>Clean</button>
-    </nav>
-
-    <!-- Modal used to preview, download, or share the generated story image. -->
-    <div id="modal" class="hide">
-      <img id="simg" alt="Your Wrapped story">
-      <div>
-        <a class="btn" id="sdl" download="my-reading-wrapped.png">Save image</a>
-        <button class="btn alt" id="sshare">Share</button>
-        <button class="btn alt" id="sclose">Close</button>
-      </div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8b6fd6">
+<title>My Reading Wrapped</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wrapped">
+</head>
+<body>
+<header class="hide" id="hd">
+  <div class="logo">📚 Reading Wrapped</div>
+  <select id="period" aria-label="Period"></select>
+  <button class="ic" id="reset" title="Load another file" aria-label="Load another file">↺</button>
+</header>
+<main>
+  <section id="land" class="view">
+    <div class="box">
+      <h1>Your reading life, all in one place.</h1>
+      <p>Upload your Goodreads export to get a Wrapped story, stats for any period, your full library and a reading goal. Your file stays in your browser.</p>
+      <ol class="steps"><li>On goodreads.com open <b>My Books</b></li><li>Click <b>Import and export</b>, then <b>Export Library</b></li><li>Download the CSV and drop it below</li></ol>
+      <div id="drop"><p style="margin:0 0 12px">Drop <b>goodreads_library_export.csv</b> here</p>
+        <label class="btn" style="cursor:pointer">Choose file<input id="file" type="file" accept=".csv" hidden></label></div>
+      <button class="btn alt" id="demo">Try it with sample books</button>
+      <p style="margin-top:12px"><button class="btn alt" id="empty">Start from scratch, no CSV</button></p>
     </div>
+  </section>
+  <div id="wrapped" class="view hide"></div>
+  <div id="stats" class="view hide"></div>
+  <div id="lib" class="view hide"></div>
+  <div id="goal" class="view hide"></div>
+  <div id="clean" class="view hide"></div>
+</main>
+<nav class="hide" id="nv">
+  <button data-v="wrapped" class="on"><span>✨</span>Wrapped</button>
+  <button data-v="stats"><span>📊</span>Stats</button>
+  <button data-v="lib"><span>📚</span>Library</button>
+  <button data-v="goal"><span>🎯</span>Goal</button>
+  <button data-v="clean"><span>🧹</span>Clean</button>
+</nav>
+<button class="fab" id="fab" aria-label="Add a book">+</button>
+<div id="addm" class="hide">
+  <div class="sheet" role="dialog" aria-label="Add a book">
+    <h3 id="addt">Add a book</h3>
+    <div id="asrow">
+      <div class="ctrl" style="margin:0 0 6px"><input type="search" id="asq" placeholder="Search Open Library by title or ISBN"><button class="btn alt sm" id="asgo">Search</button></div>
+      <div id="asres"></div>
+    </div>
+    <input id="at" placeholder="Title *"><input id="aa" placeholder="Author">
+    <input id="ap" type="number" min="1" placeholder="Pages">
+    <select id="as"><option value="read">Read</option><option value="currently-reading">Currently reading</option><option value="to-read">Want to read</option></select>
+    <div id="adone" style="display:flex;flex-direction:column;gap:10px">
+      <select id="ar"><option value="">Rating (optional)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      <input id="ad" type="date" min="1900-01-01" aria-label="Date finished">
+    </div>
+    <div class="ctrl" style="margin:0"><button class="btn" id="asave">Save</button><button class="btn alt" id="acancel">Cancel</button></div>
+  </div>
+</div>
+<div id="modal" class="hide">
+  <img id="simg" alt="Your Wrapped story">
+  <div><a class="btn" id="sdl" download="my-reading-wrapped.png">Save image</a> <button class="btn alt" id="sshare">Share</button> <button class="btn alt" id="sclose">Close</button></div>
+</div>
 
-    <!-- cleaner.js defines the cleaner helpers used by app.js. -->
-    <script src="cleaner.js"></script>
-    <script src="app.js"></script>
-  </body>
+<script src="js/cleaner.js"></script>
+<script src="js/add.js"></script>
+<script src="js/app.js"></script>
+</body>
 </html>

@@ -29,6 +29,20 @@ function load(text,remember=true){
   if(remember)try{localStorage.setItem('gr-csv',text)}catch(e){}
   start();
 }
+function demo(){
+  const gn=['Fantasy','Sci-fi','Romance','Mystery','Non-fiction','Classics'],an=['Brandon','Ana','Lucia','Marco','Priya','Elena'];
+  const t=['Moon Garden','Paper Towns of Salt','The Quiet Orchard','Glass Rivers','A Map of Small Hours','Velvet Engines','Lavender Hours','Night Library','The Last Greenhouse','Salt & Honey','Tidewater','Orbit of Doves'];
+  const now=new Date(),y=now.getUTCFullYear();books=[];
+  for(let i=0;i<50;i++){
+    const d=i<14?new Date(now-Math.random()*60*DAY):new Date(Date.UTC(i<38?y:y-1,Math.floor(Math.random()*12),1+Math.floor(Math.random()*27)));
+    books.push({title:t[i%12]+(i>11?' '+(Math.floor(i/12)+1):''),author:an[i%6]+' '+['Hale','Rivera','Okoye','Lind'][i%4],rating:Math.max(2,Math.min(5,Math.round(3.4+Math.random()*2))),
+      avg:+(3.3+Math.random()*1.4).toFixed(2),pages:150+Math.floor(Math.random()*500),pub:1960+Math.floor(Math.random()*64),read:d>now?now:d,shelf:'read',shelves:[gn[i%6]],isbn:''});
+  }
+  ['Dune Gardens','Winter Atlas','The Tin Orchard'].forEach(x=>books.push({title:x,author:'Sample Author',rating:0,avg:4,pages:300,pub:2020,read:null,shelf:'to-read',shelves:[],isbn:''}));
+  books.push({title:'Currently Reading Sample',author:'Sample Author',rating:0,avg:4,pages:280,pub:2022,read:null,shelf:'currently-reading',shelves:[],isbn:''});raw=books;books=applyFixes();
+  start();
+}
+
 /* ---------- periods ---------- */
 const NOW=new Date();
 const prevMonth=()=>new Date(Date.UTC(NOW.getUTCFullYear(),NOW.getUTCMonth()-1,1));
@@ -101,7 +115,7 @@ function wrappedHtml(s){
   ].join('');
 }
 
-const bookRow=b=>`<div class="row">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★'.repeat(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}</div></div>`;
+const bookRow=b=>`<div class="row">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★'.repeat(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}${b.shelf==='to-read'?`<br><button class="btn alt sm" data-start="${esc(ckey(b))}">Start</button>`:b.shelf==='currently-reading'?`<br><button class="btn sm" data-fin="${esc(ckey(b))}">Finish</button>`:''}</div></div>`;
 
 function mostRe(){
   const m={};
@@ -269,6 +283,7 @@ $('#period').onchange=e=>{period=e.target.value;render()};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
 $('#reset').onclick=()=>{try{localStorage.removeItem('gr-csv')}catch(e){}location.reload()};
 $('#file').onchange=e=>e.target.files[0]&&e.target.files[0].text().then(t=>load(t));
+$('#demo').onclick=demo;
 document.body.addEventListener('click',e=>{
   const t=e.target,id=t.id;
   if(id==='mkstory')story();
@@ -292,4 +307,4 @@ const dz=$('#drop');
 ['dragover','dragenter'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];f&&f.text().then(t=>load(t))});
-try{const saved=localStorage.getItem('gr-csv');if(saved)load(saved,false)}catch(e){}
+try{const saved=localStorage.getItem('gr-csv');if(saved)load(saved,false);else if(ls('gr-mine',[]).length){raw=[];books=applyFixes();start()}}catch(e){}
