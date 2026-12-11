@@ -3,7 +3,7 @@
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBelQZpDSCCJytLkjpOHI6zv2Ngy9MJfOk",
   authDomain: "bookstracker-d85a1.firebaseapp.com",
-  projectId: "PASTE_PROJECT_IDbookstracker-d85a1",
+  projectId: "bookstracker-d85a1",
   storageBucket: "bookstracker-d85a1.firebasestorage.app",
   messagingSenderId: "744851633882",
   appId: "1:744851633882:web:3a183037579b30d32c97e3"
