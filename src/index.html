@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,6 +37,7 @@
       <p style="margin-top:12px"><button class="btn alt" id="empty">Start from scratch, no CSV</button></p>
       <p style="margin-top:12px"><button class="btn hide" id="signin">☁️ Sign in to load your synced library</button></p>
       <p class="muted" id="landstat" style="margin-top:8px"></p>
+      <p class="muted" style="font-size:.75rem;margin-top:14px">App version 3</p>
     </div>
   </section>
   <div id="wrapped" class="view hide"></div>
@@ -63,7 +64,7 @@
       <div class="ctrl" style="margin:0 0 10px"><button class="btn" id="alogin">Sign in</button><button class="btn alt" id="areg">Create account</button></div>
       <button class="btn alt sm" id="areset">Forgot password</button>
     </div>
-    <div id="accout" class="hide" style="display:flex;flex-direction:column;gap:10px"><button class="btn" id="aup">Upload now</button><button class="btn alt" id="adown">Reload from cloud</button><button class="btn alt" id="alogout">Sign out</button></div>
+    <div id="accout" class="hide" style="display:flex;flex-direction:column;gap:10px"><button class="btn" id="aup">Upload now</button><button class="btn alt" id="adown">Reload from cloud</button><button class="btn alt" id="atest">Test connection</button><button class="btn alt" id="alogout">Sign out</button></div>
     <button class="btn alt" id="aclose">Close</button>
   </div>
 </div>
@@ -90,10 +91,22 @@
   <div><a class="btn" id="sdl" download="my-reading-wrapped.png">Save image</a> <button class="btn alt" id="sshare">Share</button> <button class="btn alt" id="sclose">Close</button></div>
 </div>
 
-<script src="js/cleaner.js"></script>
-<script src="js/add.js"></script>
-<script src="js/app.js"></script>
-<script src="js/firebase-config.js"></script>
-<script type="module" src="js/sync.js"></script>
+<script src="js/cleaner.js?v=3"></script>
+<script src="js/add.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
+<script src="js/firebase-config.js?v=3"></script>
+<script type="module" src="js/sync.js?v=3"></script>
+<script>
+(function(){
+  var n=0,iv=setInterval(function(){
+    n++;var s=window.__sync,l=document.getElementById('landstat');
+    if(s==='ok'){if(l&&/^Cloud sync did not start/.test(l.textContent))l.textContent='';clearInterval(iv);return}
+    if(!l)return;
+    if(s==='noconfig'){l.textContent='Cloud sync is off: js/firebase-config.js still has the PASTE values, or was not deployed.';clearInterval(iv)}
+    else if(n>=5)l.textContent='Cloud sync did not start. Check that js/sync.js and js/firebase-config.js are deployed (open them by their address) and look at the browser console.';
+    if(n>=15)clearInterval(iv);
+  },1000);
+})();
+</script>
 </body>
 </html>

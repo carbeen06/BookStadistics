@@ -17,7 +17,7 @@ function initSync(){
     const l=$('#landstat');if(l)l.textContent=t;
     $('#acct').style.background=bad?'#f7b9b9':(uid?'#c9b8f5':'');
   };
-  const HINT={'permission-denied':' Publish the Firestore rules (Firestore Database > Rules) and make sure they match firestore.rules.','unavailable':' No connection to Firebase.','failed-precondition':' Create the Firestore database first.','invalid-argument':' The library is too big for one document.','timeout':' Firebase did not answer. Check that the Firestore database exists (Firestore Database > Data, ID (default)), that projectId in firebase-config.js is exact, and turn off ad blockers or VPN for this site.'};
+  const HINT={'permission-denied':' Publish the Firestore rules (Firestore Database > Rules) and make sure they match firestore.rules.','unavailable':' No connection to Firebase.','failed-precondition':' Create the Firestore database first.','invalid-argument':' The library is too big for one document.','timeout':' Firebase did not answer. Press Test connection in the account window for the exact reason. Check that the Firestore database exists (Firestore Database > Data, ID (default)), that projectId in firebase-config.js is exact, and turn off ad blockers or VPN for this site.'};
   const errTxt=e=>(e.code||e.message)+(HINT[String(e.code||'').replace('firestore/','')]||'');
   let lastSnap=null;
   const ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Use Sign in.','auth/weak-password':'The password needs at least 6 characters.','auth/invalid-email':'That email does not look right.','auth/too-many-requests':'Too many attempts. Try again in a few minutes.','auth/network-request-failed':'No connection.'};
@@ -123,6 +123,25 @@ function initSync(){
     else status('The cloud has no library yet. Press Upload now on the device that has your books.',true);
   };
 
+  $('#atest').onclick=async()=>{
+    const u=auth.currentUser;if(!u)return;
+    status('Testing the connection...');
+    let r;
+    try{
+      const tok=await u.getIdToken();
+      r=await fetch('https://firestore.googleapis.com/v1/projects/'+cfg.projectId+'/databases/(default)/documents/users/'+u.uid+'?key='+cfg.apiKey,{headers:{Authorization:'Bearer '+tok}});
+    }catch(e){status('Your browser cannot reach firestore.googleapis.com. Turn off ad blockers, VPN or Private Relay, or try another network.',true);return}
+    if(r.ok){status('Firestore works and your document exists in the cloud.');return}
+    let j={};try{j=await r.json()}catch(e){}
+    const m=(j.error&&j.error.message)||'',st=(j.error&&j.error.status)||'';
+    if(r.status===404&&/database/i.test(m)&&/does not exist/i.test(m))status('The Firestore database (default) does not exist in project "'+cfg.projectId+'". Create it in Firestore Database > Create database (Standard edition, Native mode).',true);
+    else if(r.status===404)status('Firestore works. Your cloud document does not exist yet: press Upload now.');
+    else if(/project/i.test(m)&&/not found|deleted/i.test(m))status('Project "'+cfg.projectId+'" was not found. Check projectId in firebase-config.js.',true);
+    else if(r.status===403&&/has not been used|disabled/i.test(m))status('The Cloud Firestore API is disabled for this project. Create the database in Firestore Database to enable it.',true);
+    else if(r.status===403)status('Firestore answers but the rules deny access. Publish the rules from firestore.rules (Firestore Database > Rules).',true);
+    else if(r.status===400&&/api key/i.test(m))status('The apiKey in firebase-config.js is wrong.',true);
+    else status('Firestore answered '+r.status+' '+st+': '+m,true);
+  };
   window.__sync='ok';
   /* offline start: library saved from the cloud on a previous visit */
   if(!raw.length){
