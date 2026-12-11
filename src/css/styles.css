@@ -72,6 +72,12 @@ ol.steps{text-align:left;color:var(--muted);font-size:.92rem;padding-left:20px;l
 #modal{position:fixed;inset:0;background:#2b2150ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;padding:14px}
 #modal img{max-height:74svh;max-width:100%;border-radius:20px}
 @media (prefers-reduced-motion:no-preference){#wrapped{scroll-behavior:smooth}}
+@media (max-width:420px){
+  header{gap:6px;padding:0 8px}
+  .logo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1rem;margin-right:0}
+  #period{flex:0 1 auto;min-width:0;padding:7px 8px;font-size:.85rem}
+  header .ic{flex:none;width:34px;height:34px}
+}
 
 /* data cleaner */
 .fx{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
