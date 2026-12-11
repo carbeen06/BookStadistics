@@ -2,7 +2,7 @@
    Without a filled-in js/firebase-config.js the app simply keeps working locally. */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {initializeFirestore,doc,onSnapshot,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {initializeFirestore,doc,onSnapshot,setDoc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const cfg=window.FIREBASE_CONFIG;
 if(cfg&&cfg.apiKey&&!String(cfg.apiKey).startsWith('PASTE'))initSync();
@@ -123,24 +123,32 @@ function initSync(){
     else status('The cloud has no library yet. Press Upload now on the device that has your books.',true);
   };
 
-  $('#atest').onclick=async()=>{
-    const u=auth.currentUser;if(!u)return;
-    status('Testing the connection...');
+  async function restCheck(u){
     let r;
     try{
       const tok=await u.getIdToken();
       r=await fetch('https://firestore.googleapis.com/v1/projects/'+cfg.projectId+'/databases/(default)/documents/users/'+u.uid+'?key='+cfg.apiKey,{headers:{Authorization:'Bearer '+tok}});
-    }catch(e){status('Your browser cannot reach firestore.googleapis.com. Turn off ad blockers, VPN or Private Relay, or try another network.',true);return}
-    if(r.ok){status('Firestore works and your document exists in the cloud.');return}
+    }catch(e){return{t:'Your browser cannot reach firestore.googleapis.com. Turn off ad blockers, VPN or Private Relay, or try another network.',bad:true}}
+    if(r.ok)return{t:'Firestore works and your document exists in the cloud.'};
     let j={};try{j=await r.json()}catch(e){}
     const m=(j.error&&j.error.message)||'',st=(j.error&&j.error.status)||'';
-    if(r.status===404&&/database/i.test(m)&&/does not exist/i.test(m))status('The Firestore database (default) does not exist in project "'+cfg.projectId+'". Create it in Firestore Database > Create database (Standard edition, Native mode).',true);
-    else if(r.status===404)status('Firestore works. Your cloud document does not exist yet: press Upload now.');
-    else if(/project/i.test(m)&&/not found|deleted/i.test(m))status('Project "'+cfg.projectId+'" was not found. Check projectId in firebase-config.js.',true);
-    else if(r.status===403&&/has not been used|disabled/i.test(m))status('The Cloud Firestore API is disabled for this project. Create the database in Firestore Database to enable it.',true);
-    else if(r.status===403)status('Firestore answers but the rules deny access. Publish the rules from firestore.rules (Firestore Database > Rules).',true);
-    else if(r.status===400&&/api key/i.test(m))status('The apiKey in firebase-config.js is wrong.',true);
-    else status('Firestore answered '+r.status+' '+st+': '+m,true);
+    if(r.status===404&&/database/i.test(m)&&/does not exist/i.test(m))return{t:'The Firestore database (default) does not exist in project "'+cfg.projectId+'". Create it in Firestore Database > Create database (Standard edition, Native mode).',bad:true};
+    if(r.status===404)return{t:'Firestore works. Your cloud document does not exist yet: press Upload now.'};
+    if(/project/i.test(m)&&/not found|deleted/i.test(m))return{t:'Project "'+cfg.projectId+'" was not found. Check projectId in firebase-config.js.',bad:true};
+    if(r.status===403&&/has not been used|disabled/i.test(m))return{t:'The Cloud Firestore API is disabled for this project. Create the database in Firestore Database to enable it.',bad:true};
+    if(r.status===403&&/insufficient permissions/i.test(m))return{t:'The Firestore rules refuse this account (server: "'+m+'"). In Firestore Database > Rules, press Publish, then check it in the Rules playground.',bad:true};
+    if(r.status===400&&/api key/i.test(m))return{t:'The apiKey in firebase-config.js is wrong.',bad:true};
+    if(r.status===401)return{t:'Your sign-in token was rejected (401: '+m+'). Sign out and in again, and check apiKey and projectId come from the same Firebase project.',bad:true};
+    return{t:'Firestore answered '+r.status+' '+st+': '+m,bad:true};
+  }
+  $('#atest').onclick=async()=>{
+    const u=auth.currentUser;if(!u)return;
+    clearTimeout(wd);status('Testing the connection...');
+    const res=await restCheck(u);
+    let sdk='works';
+    try{await Promise.race([getDocFromServer(doc(db,'users',u.uid)),new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),window.SYNC_TIMEOUT||8000))])}
+    catch(e){sdk=e.code||e.message}
+    status(res.t+'  [App connection: '+sdk+']  [Your user id: '+u.uid+']',!!res.bad||sdk!=='works');
   };
   window.__sync='ok';
   /* offline start: library saved from the cloud on a previous visit */
