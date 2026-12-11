@@ -92,3 +92,5 @@ details summary::-webkit-details-marker{display:none}
 .sheet .ctrl input{flex:1}
 .sr{padding:8px 12px;border-radius:14px;background:var(--mist);margin-bottom:6px;cursor:pointer}
 .sr:hover{background:#e4d9fb}
+
+#accm{position:fixed;inset:0;background:#2b2150cc;display:flex;align-items:center;justify-content:center;z-index:9;padding:14px}

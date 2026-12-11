@@ -8,7 +8,7 @@ const SYS=['read','to-read','currently-reading'];
 const DAY=864e5;
 let raw=[],fixes={},skipped=0,books=[],period='',charts=[],tags={},goals={},bests={},lib={q:'',shelf:'all',sort:'date',limit:80},curView='wrapped',story_blob=null;
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(window.onSave)window.onSave(k)};
 tags=ls('gr-tags',{});goals=ls('gr-goals',{});bests=ls('gr-best',{});fixes=ls('gr-fixes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=v=>(v||'').replace(/^="?|"?$/g,'');
@@ -27,6 +27,7 @@ function load(text,remember=true){
   const rows=Papa.parse(text,{header:true,skipEmptyLines:true}).data;raw=rows.map(norm).filter(b=>b.title);skipped=rows.length-raw.length;books=applyFixes();
   if(!raw.length){alert('No books found. Is this the Goodreads export CSV?');return}
   if(remember)try{localStorage.setItem('gr-csv',text)}catch(e){}
+  if(remember&&window.onSave)window.onSave('raw');
   start();
 }
 function demo(){

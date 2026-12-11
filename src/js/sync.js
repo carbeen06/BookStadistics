@@ -1,0 +1,107 @@
+/* Cloud sync with Firebase (free Spark plan): email/password account + one Firestore document per user.
+   Without a filled-in js/firebase-config.js the app simply keeps working locally. */
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,doc,onSnapshot,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const cfg=window.FIREBASE_CONFIG;
+if(cfg&&cfg.apiKey&&!String(cfg.apiKey).startsWith('PASTE'))initSync();
+
+function initSync(){
+  const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+  let uid=null,unsub=null,first=true,timer=null,lastPush=0;
+  const info=t=>{$('#accinfo').textContent=t};
+  const ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Use Sign in.','auth/weak-password':'The password needs at least 6 characters.','auth/invalid-email':'That email does not look right.','auth/too-many-requests':'Too many attempts. Try again in a few minutes.','auth/network-request-failed':'No connection.'};
+  const msg=e=>ERR[e.code]||('Error: '+(e.code||e.message));
+  const revive=b=>({...b,read:b.read?new Date(b.read):null,added:b.added?new Date(b.added):null});
+  const ser=b=>({...b,read:b.read&&!isNaN(b.read)?iso(b.read):null,added:b.added&&!isNaN(b.added)?iso(b.added):null});
+  const parse=(d,k)=>{try{return d&&d[k]?JSON.parse(d[k]):null}catch(e){return null}};
+
+  $('#acct').classList.remove('hide');$('#signin').classList.remove('hide');
+
+  /* ----- apply cloud data to the app ----- */
+  function refresh(){
+    const started=!$('#hd').classList.contains('hide'),p=period,v=curView;
+    books=applyFixes();
+    if(!raw.length&&!ls('gr-mine',[]).length&&!started)return;
+    start();
+    if(started){
+      if([...$('#period').options].some(o=>o.value===p)){period=p;$('#period').value=p}
+      render();view(v);
+    }
+  }
+  function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function setRaw(arr){
+    raw=arr.map(revive);
+    try{localStorage.setItem('gr-raw',JSON.stringify(arr));localStorage.removeItem('gr-csv')}catch(e){}
+  }
+  function applyRemote(d){
+    const r=parse(d,'raw');if(r&&r.length)setRaw(r);
+    store('gr-mine',parse(d,'mine')||[]);
+    fixes=parse(d,'fixes')||{};store('gr-fixes',fixes);
+    goals=parse(d,'goals')||{};store('gr-goals',goals);
+    bests=parse(d,'bests')||{};store('gr-best',bests);
+    refresh();
+  }
+  /* first snapshot after signing in on this device: merge instead of overwrite */
+  function mergeFirst(d){
+    const r=parse(d,'raw');if(r&&r.length)setRaw(r);
+    const m=ls('gr-mine',[]);(parse(d,'mine')||[]).forEach(x=>{if(!m.find(y=>y.id===x.id))m.push(x)});store('gr-mine',m);
+    const cf=parse(d,'fixes')||{},f={...cf};
+    Object.entries(fixes).forEach(([k,v])=>{const c=cf[k]||{},ex=[...new Set([...(c.extra||[]),...(v.extra||[])])].sort();f[k]={...c,...v,...(ex.length?{extra:ex}:{})}});
+    fixes=f;store('gr-fixes',fixes);
+    goals={...(parse(d,'goals')||{}),...goals};store('gr-goals',goals);
+    bests={...(parse(d,'bests')||{}),...bests};store('gr-best',bests);
+    refresh();push();
+  }
+
+  /* ----- send local data to the cloud ----- */
+  async function push(){
+    if(!uid||raw.some(b=>!b.id))return; // never upload demo data
+    const rawJson=JSON.stringify(raw.map(ser));
+    if(rawJson.length>900000){info('Your library is too big for the free sync limit.');return}
+    lastPush=Date.now();
+    try{
+      await setDoc(doc(db,'users',uid),{raw:rawJson,mine:JSON.stringify(ls('gr-mine',[])),fixes:JSON.stringify(fixes),goals:JSON.stringify(goals),bests:JSON.stringify(bests),updated:lastPush});
+    }catch(e){info('Sync error: '+(e.code||e.message))}
+  }
+  window.onSave=k=>{if(k==='gr-tags'||!uid)return;clearTimeout(timer);timer=setTimeout(push,800)};
+
+  function onSnap(snap){
+    if(snap.metadata.hasPendingWrites)return;
+    const d=snap.exists()?snap.data():null;
+    if(first){first=false;mergeFirst(d);return}
+    if(d&&d.updated!==lastPush)applyRemote(d);
+  }
+  onAuthStateChanged(auth,u=>{
+    uid=u?u.uid:null;
+    if(unsub){unsub();unsub=null}
+    first=true;
+    $('#acct').style.background=u?'#c9b8f5':'';
+    if(u)unsub=onSnapshot(doc(db,'users',u.uid),onSnap,e=>info('Sync error: '+(e.code||e.message)));
+    if(!$('#accm').classList.contains('hide'))showAcct();
+  });
+
+  /* ----- account window ----- */
+  function showAcct(){
+    const u=auth.currentUser;
+    $('#accm').classList.remove('hide');
+    $('#accin').classList.toggle('hide',!!u);$('#accout').classList.toggle('hide',!u);
+    info(u?'Signed in as '+u.email+'. Your library syncs automatically between your devices.':'Create a free account, or sign in, to sync your books between your phone and computer.');
+  }
+  const closeAcct=()=>$('#accm').classList.add('hide');
+  const creds=()=>[$('#aem').value.trim(),$('#apw').value];
+  $('#acct').onclick=showAcct;$('#signin').onclick=showAcct;$('#aclose').onclick=closeAcct;
+  $('#alogin').onclick=async()=>{const[e,p]=creds();try{await signInWithEmailAndPassword(auth,e,p);closeAcct()}catch(x){info(msg(x))}};
+  $('#areg').onclick=async()=>{const[e,p]=creds();try{await createUserWithEmailAndPassword(auth,e,p);closeAcct()}catch(x){info(msg(x))}};
+  $('#areset').onclick=async()=>{
+    const e=$('#aem').value.trim();if(!e){info('Type your email first.');return}
+    try{await sendPasswordResetEmail(auth,e);info('Password reset email sent. Check your inbox.')}catch(x){info(msg(x))}
+  };
+  $('#alogout').onclick=()=>signOut(auth).then(closeAcct);
+
+  /* offline start: library saved from the cloud on a previous visit */
+  if(!raw.length){
+    try{const lr=localStorage.getItem('gr-raw');if(lr){raw=JSON.parse(lr).map(revive);refresh()}}catch(e){}
+  }
+}

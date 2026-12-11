@@ -67,7 +67,7 @@ function cleanHtml(){
   <div class="card"><h3>Your fixes</h3>
     <p class="muted" style="margin-bottom:10px">${Object.keys(fixes).length} book${Object.keys(fixes).length===1?'':'s'} changed. Download a cleaned CSV to load the same fixes on another device.</p>
     ${hidden.map(b=>cleanRow(b,'<button class="btn alt sm" data-act="restore">Restore</button>')).join('')}
-    <div class="ctrl" style="margin:12px 0 0"><button class="btn" data-act="export">Download cleaned CSV</button><button class="btn alt" data-act="resetfixes">Reset all fixes</button></div></div></div>`;
+    <div class="ctrl" style="margin:12px 0 0"><button class="btn" data-act="export">Download cleaned CSV</button><button class="btn alt" data-act="resetfixes">Reset all fixes</button><label class="btn alt" style="cursor:pointer">Replace CSV<input type="file" accept=".csv" id="newcsv" hidden></label></div></div></div>`;
 }
 
 function refreshClean(){
@@ -139,4 +139,9 @@ document.body.addEventListener('click',e=>{
   if(!t)return;
   const id=t.closest('.row').dataset.id,f=fixes[id]||{};
   fixBook(id,{extra:(f.extra||[]).filter(d=>d!==t.dataset.d)});
+});
+
+document.body.addEventListener('change',e=>{
+  const f=e.target.id==='newcsv'&&e.target.files[0];
+  if(f)f.text().then(t=>{if(confirm('Replace your Goodreads books with this file? Books you added and your fixes are kept.'))load(t)});
 });

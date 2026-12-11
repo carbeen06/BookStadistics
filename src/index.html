@@ -22,6 +22,7 @@
 <header class="hide" id="hd">
   <div class="logo">📚 Reading Wrapped</div>
   <select id="period" aria-label="Period"></select>
+  <button class="ic hide" id="acct" aria-label="Account and sync" title="Account and sync">☁️</button>
   <button class="ic" id="reset" title="Load another file" aria-label="Load another file">↺</button>
 </header>
 <main>
@@ -34,6 +35,7 @@
         <label class="btn" style="cursor:pointer">Choose file<input id="file" type="file" accept=".csv" hidden></label></div>
       <button class="btn alt" id="demo">Try it with sample books</button>
       <p style="margin-top:12px"><button class="btn alt" id="empty">Start from scratch, no CSV</button></p>
+      <p style="margin-top:12px"><button class="btn hide" id="signin">☁️ Sign in to load your synced library</button></p>
     </div>
   </section>
   <div id="wrapped" class="view hide"></div>
@@ -49,6 +51,20 @@
   <button data-v="goal"><span>🎯</span>Goal</button>
   <button data-v="clean"><span>🧹</span>Clean</button>
 </nav>
+<div id="accm" class="hide">
+  <div class="sheet" role="dialog" aria-label="Account and sync">
+    <h3>Account and sync</h3>
+    <p class="muted" id="accinfo"></p>
+    <div id="accin">
+      <input id="aem" type="email" placeholder="Email" autocomplete="email" style="margin-bottom:10px">
+      <input id="apw" type="password" placeholder="Password (at least 6 characters)" autocomplete="current-password" style="margin-bottom:10px">
+      <div class="ctrl" style="margin:0 0 10px"><button class="btn" id="alogin">Sign in</button><button class="btn alt" id="areg">Create account</button></div>
+      <button class="btn alt sm" id="areset">Forgot password</button>
+    </div>
+    <div id="accout" class="hide"><button class="btn alt" id="alogout">Sign out</button></div>
+    <button class="btn alt" id="aclose">Close</button>
+  </div>
+</div>
 <button class="fab" id="fab" aria-label="Add a book">+</button>
 <div id="addm" class="hide">
   <div class="sheet" role="dialog" aria-label="Add a book">
@@ -75,5 +91,7 @@
 <script src="js/cleaner.js"></script>
 <script src="js/add.js"></script>
 <script src="js/app.js"></script>
+<script src="js/firebase-config.js"></script>
+<script type="module" src="js/sync.js"></script>
 </body>
 </html>
