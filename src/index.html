@@ -36,6 +36,7 @@
       <button class="btn alt" id="demo">Try it with sample books</button>
       <p style="margin-top:12px"><button class="btn alt" id="empty">Start from scratch, no CSV</button></p>
       <p style="margin-top:12px"><button class="btn hide" id="signin">☁️ Sign in to load your synced library</button></p>
+      <p class="muted" id="landstat" style="margin-top:8px"></p>
     </div>
   </section>
   <div id="wrapped" class="view hide"></div>
@@ -55,13 +56,14 @@
   <div class="sheet" role="dialog" aria-label="Account and sync">
     <h3>Account and sync</h3>
     <p class="muted" id="accinfo"></p>
+    <p class="muted" id="accstat" style="min-height:1.2em;font-weight:700"></p>
     <div id="accin">
       <input id="aem" type="email" placeholder="Email" autocomplete="email" style="margin-bottom:10px">
       <input id="apw" type="password" placeholder="Password (at least 6 characters)" autocomplete="current-password" style="margin-bottom:10px">
       <div class="ctrl" style="margin:0 0 10px"><button class="btn" id="alogin">Sign in</button><button class="btn alt" id="areg">Create account</button></div>
       <button class="btn alt sm" id="areset">Forgot password</button>
     </div>
-    <div id="accout" class="hide"><button class="btn alt" id="alogout">Sign out</button></div>
+    <div id="accout" class="hide" style="display:flex;flex-direction:column;gap:10px"><button class="btn" id="aup">Upload now</button><button class="btn alt" id="adown">Reload from cloud</button><button class="btn alt" id="alogout">Sign out</button></div>
     <button class="btn alt" id="aclose">Close</button>
   </div>
 </div>

@@ -11,6 +11,14 @@ function initSync(){
   const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
   let uid=null,unsub=null,first=true,timer=null,lastPush=0;
   const info=t=>{$('#accinfo').textContent=t};
+  const status=(t,bad)=>{
+    $('#accstat').textContent=t;$('#accstat').style.color=bad?'#c0392b':'';
+    const l=$('#landstat');if(l)l.textContent=t;
+    $('#acct').style.background=bad?'#f7b9b9':(uid?'#c9b8f5':'');
+  };
+  const HINT={'permission-denied':' Publish the Firestore rules (Firestore Database > Rules) and make sure they match firestore.rules.','unavailable':' No connection to Firebase.','failed-precondition':' Create the Firestore database first.','invalid-argument':' The library is too big for one document.'};
+  const errTxt=e=>(e.code||e.message)+(HINT[String(e.code||'').replace('firestore/','')]||'');
+  let lastSnap=null;
   const ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Use Sign in.','auth/weak-password':'The password needs at least 6 characters.','auth/invalid-email':'That email does not look right.','auth/too-many-requests':'Too many attempts. Try again in a few minutes.','auth/network-request-failed':'No connection.'};
   const msg=e=>ERR[e.code]||('Error: '+(e.code||e.message));
   const revive=b=>({...b,read:b.read?new Date(b.read):null,added:b.added?new Date(b.added):null});
@@ -57,28 +65,33 @@ function initSync(){
 
   /* ----- send local data to the cloud ----- */
   async function push(){
-    if(!uid||raw.some(b=>!b.id))return; // never upload demo data
+    if(!uid)return;
+    if(raw.some(b=>!b.id)){status('Demo data is never uploaded.',true);return}
+    if(!raw.length&&!ls('gr-mine',[]).length&&!Object.keys(fixes).length){status('Nothing to upload from this device yet.');return}
     const rawJson=JSON.stringify(raw.map(ser));
-    if(rawJson.length>900000){info('Your library is too big for the free sync limit.');return}
+    if(rawJson.length>900000){status('Your library is too big for the free sync limit.',true);return}
     lastPush=Date.now();
     try{
       await setDoc(doc(db,'users',uid),{raw:rawJson,mine:JSON.stringify(ls('gr-mine',[])),fixes:JSON.stringify(fixes),goals:JSON.stringify(goals),bests:JSON.stringify(bests),updated:lastPush});
-    }catch(e){info('Sync error: '+(e.code||e.message))}
+      status('Uploaded '+raw.length+' books at '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.');
+    }catch(e){status('Upload failed: '+errTxt(e),true)}
   }
   window.onSave=k=>{if(k==='gr-tags'||!uid)return;clearTimeout(timer);timer=setTimeout(push,800)};
 
   function onSnap(snap){
     if(snap.metadata.hasPendingWrites)return;
     const d=snap.exists()?snap.data():null;
-    if(first){first=false;mergeFirst(d);return}
-    if(d&&d.updated!==lastPush)applyRemote(d);
+    lastSnap=d;
+    const n=(parse(d,'raw')||[]).length;
+    if(first){first=false;status(d&&n?'Cloud has '+n+' books. Loading...':'Cloud is empty. Uploading this device...');mergeFirst(d);return}
+    if(d&&d.updated!==lastPush){status('Updated from another device ('+n+' books).');applyRemote(d)}
   }
   onAuthStateChanged(auth,u=>{
     uid=u?u.uid:null;
     if(unsub){unsub();unsub=null}
     first=true;
     $('#acct').style.background=u?'#c9b8f5':'';
-    if(u)unsub=onSnapshot(doc(db,'users',u.uid),onSnap,e=>info('Sync error: '+(e.code||e.message)));
+    if(u)unsub=onSnapshot(doc(db,'users',u.uid),onSnap,e=>status('Cannot read the cloud: '+errTxt(e),true));else status('');
     if(!$('#accm').classList.contains('hide'))showAcct();
   });
 
@@ -92,13 +105,18 @@ function initSync(){
   const closeAcct=()=>$('#accm').classList.add('hide');
   const creds=()=>[$('#aem').value.trim(),$('#apw').value];
   $('#acct').onclick=showAcct;$('#signin').onclick=showAcct;$('#aclose').onclick=closeAcct;
-  $('#alogin').onclick=async()=>{const[e,p]=creds();try{await signInWithEmailAndPassword(auth,e,p);closeAcct()}catch(x){info(msg(x))}};
-  $('#areg').onclick=async()=>{const[e,p]=creds();try{await createUserWithEmailAndPassword(auth,e,p);closeAcct()}catch(x){info(msg(x))}};
+  $('#alogin').onclick=async()=>{const[e,p]=creds();try{await signInWithEmailAndPassword(auth,e,p)}catch(x){info(msg(x))}};
+  $('#areg').onclick=async()=>{const[e,p]=creds();try{await createUserWithEmailAndPassword(auth,e,p)}catch(x){info(msg(x))}};
   $('#areset').onclick=async()=>{
     const e=$('#aem').value.trim();if(!e){info('Type your email first.');return}
     try{await sendPasswordResetEmail(auth,e);info('Password reset email sent. Check your inbox.')}catch(x){info(msg(x))}
   };
   $('#alogout').onclick=()=>signOut(auth).then(closeAcct);
+  $('#aup').onclick=()=>{status('Uploading...');push()};
+  $('#adown').onclick=()=>{
+    if(lastSnap&&(parse(lastSnap,'raw')||[]).length){applyRemote(lastSnap);status('Loaded from the cloud.')}
+    else status('The cloud has no library yet. Press Upload now on the device that has your books.',true);
+  };
 
   /* offline start: library saved from the cloud on a previous visit */
   if(!raw.length){
