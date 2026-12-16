@@ -8,7 +8,16 @@ const SYS=['read','to-read','currently-reading'];
 const DAY=864e5;
 let raw=[],fixes={},skipped=0,books=[],period='',charts=[],tags={},goals={},bests={},lib={q:'',shelf:'all',sort:'date',limit:80},curView='wrapped',story_blob=null;
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(window.onSave)window.onSave(k)};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('This device could not save your change (storage is full).')}if(window.onSave)window.onSave(k)};
+function toast(t){const e=document.getElementById('toast');if(!e)return;e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),8000)}
+/* ratings can have decimals (4.5, 3.74) */
+const fmtR=r=>String(+(+r).toFixed(2));
+const parseR=v=>{const t=String(v==null?'':v).trim().replace(',','.');if(!/^(\d+\.?\d*|\.\d+)$/.test(t))return null;const n=+t;return n>5?null:Math.round(n*100)/100};
+const wc=t=>((t||'').trim().match(/\S+/g)||[]).length;
+const STOP=new Set('para como pero este esta esto estos estas porque cuando donde sobre entre desde hasta tiene tienen muy mas más tambien también solo sólo fue son estan están hace hacer cada todo toda todos todas otro otra otros ese esa eso aunque tanto menos mucho mucha libro that this with have from they were what when your about would there their which will been into more than them some very just like book also its was the and for are but not you all can had her one our out has his how who did get him she too any these those'.split(' '));
+/* keep the library on this device in a compact form (instead of the whole CSV text) */
+const rawJson=()=>JSON.stringify(raw.map(b=>({...b,read:b.read&&!isNaN(b.read)?b.read.toISOString().slice(0,10):null,added:b.added&&!isNaN(b.added)?b.added.toISOString().slice(0,10):null})));
+function saveRawLocal(){try{localStorage.setItem('gr-raw',rawJson());localStorage.removeItem('gr-csv');return true}catch(e){toast('Could not save your library on this device (storage is full).');return false}}
 tags=ls('gr-tags',{});goals=ls('gr-goals',{});bests=ls('gr-best',{});fixes=ls('gr-fixes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=v=>(v||'').replace(/^="?|"?$/g,'');
@@ -21,7 +30,7 @@ const decRev=h=>(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').rep
 const encRev=t=>(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\r?\n/g,'<br/>');
 function norm(r){
   const d=r['Date Read']?new Date(r['Date Read'].replace(/\//g,'-')):null;
-  return{review:decRev(r['My Review']),reads:+r['Read Count']||0,id:r['Book Id']||((r['Title']||'')+'|'+(r['Author']||'')),rawDate:r['Date Read']||'',added:r['Date Added']?new Date(r['Date Added'].replace(/\//g,'-')):null,title:r['Title']||'',author:r['Author']||'',rating:+r['My Rating']||0,avg:+r['Average Rating']||0,
+  return{review:decRev(r['My Review']),reads:+r['Read Count']||0,id:r['Book Id']||((r['Title']||'')+'|'+(r['Author']||'')),rawDate:r['Date Read']||'',added:r['Date Added']?new Date(r['Date Added'].replace(/\//g,'-')):null,title:r['Title']||'',author:r['Author']||'',rating:parseR(r['Exact Rating'])||+r['My Rating']||0,avg:+r['Average Rating']||0,
     pages:+r['Number of Pages']||0,pub:+(r['Original Publication Year']||r['Year Published'])||0,
     read:d&&!isNaN(d)?d:null,shelf:r['Exclusive Shelf'],
     shelves:(r['Bookshelves']||'').split(',').map(s=>s.trim()).filter(Boolean),isbn:clean(r['ISBN13'])||clean(r['ISBN'])};
@@ -29,7 +38,7 @@ function norm(r){
 function load(text,remember=true){
   const rows=Papa.parse(text,{header:true,skipEmptyLines:true}).data;raw=rows.map(norm).filter(b=>b.title);skipped=rows.length-raw.length;books=applyFixes();
   if(!raw.length){alert('No books found. Is this the Goodreads export CSV?');return}
-  if(remember)try{localStorage.setItem('gr-csv',text)}catch(e){}
+  if(remember)saveRawLocal();
   if(remember&&window.onSave)window.onSave('raw');
   start();
 }
@@ -83,13 +92,14 @@ function stats(p){
   s.topDay=s.wd.indexOf(Math.max(...s.wd));
   s.authors=count(rd.map(b=>b.author));
   s.genres=count(rd.flatMap(genresOf));
-  s.ratings=[1,2,3,4,5].map(r=>rd.filter(b=>b.rating===r).length);
-  s.five=rd.filter(b=>b.rating===5);
+  s.ratings=Array(10).fill(0);rd.forEach(b=>{if(b.rating>0)s.ratings[Math.min(9,Math.max(0,Math.round(b.rating*2)-1))]++});
+  s.five=rd.filter(b=>b.rating>=4.75);
   const wp=rd.filter(b=>b.pages>0).sort((a,b)=>b.pages-a.pages);
   s.longest=wp[0];s.shortest=wp[wp.length-1];
   s.cands=rated.slice().sort((a,b)=>b.rating-a.rating||b.avg-a.avg).filter((b,i,x)=>x.findIndex(y=>y.title===b.title)===i).slice(0,8);
   s.best=s.cands.find(b=>b.title===bests[p])||s.cands[0];
   s.re=rd.filter(b=>b.reread||b.reads>1).length;
+  const seenR=new Set();s.revs=rd.filter(b=>b.review&&!seenR.has(ckey(b))&&seenR.add(ckey(b)));
   s.todo=books.filter(b=>b.shelf==='to-read').length;
   s.now=books.filter(b=>b.shelf==='currently-reading').length;
   return s;
@@ -112,7 +122,8 @@ function wrappedHtml(s){
     top.length?sl('s4',`<h2>What you read most</h2><div class="rank">${top.map((g,i)=>`<div><b>${i+1}</b>${esc(g[0])}<span style="margin-left:auto;opacity:.8">${g[1]}</span></div>`).join('')}</div>`):'',
     sl('s5',`<h2>Most-read author</h2><h1 style="color:var(--purple)">${esc(au[0])}</h1><p>${au[1]} book${au[1]>1?'s':''}.</p>`),
     s.avg?sl('s6',`<h2>Your average rating</h2><div class="big">${s.avg.toFixed(1)}<span style="font-size:.35em">★</span></div><p>${s.five.length} five-star read${s.five.length===1?'':'s'}.</p>`):'',
-    s.best?sl('s9',`<h2>Your best book</h2><div class="bestrow">${cov(s.best,'lg')}<div><h1 style="font-size:clamp(1.6rem,6vw,2.6rem)">${esc(s.best.title)}</h1><p>${esc(s.best.author)}<br>${'★'.repeat(s.best.rating)}</p></div></div>`):'',
+    s.best?sl('s9',`<h2>Your best book</h2><div class="bestrow">${cov(s.best,'lg')}<div><h1 style="font-size:clamp(1.6rem,6vw,2.6rem)">${esc(s.best.title)}</h1><p>${esc(s.best.author)}<br>${'★ '+fmtR(s.best.rating)}</p></div></div>`):'',
+    s.revs.length?sl('s3',`<h2>Your reviews</h2><div class="big">${s.revs.length}</div><p>${s.revs.reduce((a,b)=>a+wc(b.review),0).toLocaleString()} words written.</p>`):'',
     s.longest?sl('s7',`<h2>Longest and shortest</h2><p><b>${esc(s.longest.title)}</b><br>${s.longest.pages} pages</p><p><b>${esc(s.shortest.title)}</b><br>${s.shortest.pages} pages</p>`):'',
     goal?sl('s2',`<h2>Your ${gy} goal</h2><div class="big">${s.n}<span style="font-size:.35em">/${goal}</span></div><p>${s.n>=goal?'Goal reached. Well done!':`${goal-s.n} to go.`}</p>`):'',
     sl('s8',`<h1>That's a wrap.</h1><p>Share it or dig into the details.</p><p><button class="btn alt" id="mkstory">📱 Create story image</button> <button class="btn alt" data-go="stats">See stats</button></p>`)
@@ -120,13 +131,31 @@ function wrappedHtml(s){
 }
 
 const revHtml=b=>b.review?`<details class="rev"><summary>📝 Review</summary><div>${esc(b.review)}</div></details>`:'';
-const bookRow=b=>`<div class="row${b.review?' hasrev':''}">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★'.repeat(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}${b.shelf==='to-read'?`<br><button class="btn alt sm" data-start="${esc(ckey(b))}">Start</button>`:b.shelf==='currently-reading'?`<br><button class="btn sm" data-fin="${esc(ckey(b))}">Finish</button>`:b.shelf==='read'?`<br><button class="btn alt sm" data-rev="${esc(ckey(b))}">${b.review?'Edit review':'Add review'}</button>`:''}</div>${revHtml(b)}</div>`;
+const bookRow=b=>`<div class="row${b.review?' hasrev':''}">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★ '+fmtR(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}${b.shelf==='to-read'?`<br><button class="btn alt sm" data-start="${esc(ckey(b))}">Start</button>`:b.shelf==='currently-reading'?`<br><button class="btn sm" data-fin="${esc(ckey(b))}">Finish</button>`:b.shelf==='read'?`<br><button class="btn alt sm" data-rev="${esc(ckey(b))}">${b.review?'Edit review':'Rate / review'}</button>`:''}</div>${revHtml(b)}</div>`;
 
 function mostRe(){
   const m={};
   books.filter(b=>b.shelf==='read').forEach(b=>{const o=m[b.title]||(m[b.title]={t:b.title,n:0,r:0});o.n++;o.r=Math.max(o.r,b.reads||0)});
   const l=Object.values(m).map(o=>({t:o.t,x:Math.max(o.n,o.r)})).filter(o=>o.x>1).sort((a,b)=>b.x-a.x).slice(0,6);
   return l.map(o=>`<div>${esc(o.t)}<span>${o.x}×</span></div>`).join('')||'<div class="muted">No rereads yet. Add them in Clean, then Rereads.</div>';
+}
+function reviewsCard(s){
+  const rv=s.revs;
+  if(!rv.length)return`<div class="card"><h3>Your reviews</h3><div class="empty">No reviews in ${esc(pName(period))} yet. Use the Rate / review button on any book you've read.</div></div>`;
+  const w=rv.map(b=>wc(b.review)),tot=w.reduce((a,b)=>a+b,0),mx=Math.max(...w),long=rv[w.indexOf(mx)];
+  const nb=new Set(s.rd.map(ckey)).size;
+  const emo=count(rv.flatMap(b=>b.review.match(/\p{Extended_Pictographic}/gu)||[])).slice(0,5);
+  const words=count(rv.flatMap(b=>b.review.toLowerCase().match(/\p{L}{4,}/gu)||[]).filter(x=>!STOP.has(x))).slice(0,8);
+  const wide='style="white-space:normal;text-align:right"';
+  return`<div class="card"><h3>Your reviews</h3><div class="list">
+   <div>Reviews written<span>${rv.length} of ${nb} books (${Math.round(rv.length/nb*100)}%)</span></div>
+   <div>Words written<span>${tot.toLocaleString()}</span></div>
+   <div>Average length<span>${Math.round(tot/rv.length)} words</span></div>
+   <div>Longest review<span ${wide}>${esc(long.title)}, ${mx} words</span></div>
+   ${emo.length?`<div>Favorite emojis<span>${emo.map(e=>e[0]+' x'+e[1]).join('  ')}</span></div>`:''}
+   ${words.length?`<div>Most used words<span ${wide}>${words.map(x=>esc(x[0])+' ('+x[1]+')').join(', ')}</span></div>`:''}
+  </div></div>
+  <div class="card"><h3>Words per review</h3><div class="cv"><canvas id="c9"></canvas></div></div>`;
 }
 function statsHtml(s){
   if(!s.n)return'<div class="page empty">No finished books in this period.</div>';
@@ -135,16 +164,17 @@ function statsHtml(s){
   const long=isLong(period);
   return`<div class="page"><div class="kpis">${kp.map((k,i)=>`<div class="kpi" style="background:${SOFT[i%6]}"><b>${k[1]}</b><span>${k[0]}</span></div>`).join('')}</div>
   <div class="grid">
-   ${s.best?`<div class="card"><h3>Best book of ${esc(pName(period))}</h3><div class="row" style="border:0">${cov(s.best,'lg')}<div class="t" style="white-space:normal"><b style="white-space:normal;font-size:1.2rem">${esc(s.best.title)}</b><small>${esc(s.best.author)}</small><br>${'★'.repeat(s.best.rating)}<br><br><select id="bestsel" aria-label="Change best book">${s.cands.map(b=>`<option ${b===s.best?'selected':''}>${esc(b.title)}</option>`).join('')}</select></div></div></div>`:''}
+   ${s.best?`<div class="card"><h3>Best book of ${esc(pName(period))}</h3><div class="row" style="border:0">${cov(s.best,'lg')}<div class="t" style="white-space:normal"><b style="white-space:normal;font-size:1.2rem">${esc(s.best.title)}</b><small>${esc(s.best.author)}</small><br>${'★ '+fmtR(s.best.rating)}<br><br><select id="bestsel" aria-label="Change best book">${s.cands.map(b=>`<option ${b===s.best?'selected':''}>${esc(b.title)}</option>`).join('')}</select></div></div></div>`:''}
    <div class="card"><h3>${long?'Books per month':'Books by weekday'}</h3><div class="cv"><canvas id="c1"></canvas></div></div>
    <div class="card"><h3>${long?'Pages per month':'Pages per book'}</h3><div class="cv"><canvas id="c2"></canvas></div></div>
-   <div class="card"><h3>Your ratings</h3><div class="cv"><canvas id="c3"></canvas></div></div>
+   <div class="card"><h3>Your ratings (nearest half star)</h3><div class="cv"><canvas id="c3"></canvas></div></div>
    <div class="card"><h3>Genres</h3><div class="cv"><canvas id="c4"></canvas></div>
      <p class="muted" style="margin-top:10px;font-size:.85rem">Goodreads exports have no genres, so these come from your shelves. <button class="btn alt" style="padding:6px 12px" id="enrich">✨ Fetch real genres</button> <span id="prog"></span></p></div>
    <div class="card"><h3>Book length</h3><div class="cv"><canvas id="c5"></canvas></div></div>
    <div class="card"><h3>Publication decade</h3><div class="cv"><canvas id="c6"></canvas></div></div>
    <div class="card"><h3>First reads vs. rereads</h3><div class="cv"><canvas id="c7"></canvas></div></div>
    <div class="card"><h3>Books per year (all time)</h3><div class="cv"><canvas id="c8"></canvas></div></div>
+   ${reviewsCard(s)}
    <div class="card"><h3>Top authors</h3><div class="list">${s.authors.slice(0,8).map(a=>`<div>${esc(a[0])}<span>${a[1]}</span></div>`).join('')}</div></div>
    <div class="card"><h3>Most reread books (all time)</h3><div class="list">${mostRe()}</div></div>
    <div class="card wide"><h3>Books in ${esc(pName(period))} (${s.n})</h3>${s.rd.slice().sort((a,b)=>(b.read||0)-(a.read||0)).slice(0,150).map(bookRow).join('')}</div>
@@ -198,7 +228,7 @@ function draw(s){
     const long=isLong(period);
     if(long){mk('c1','bar',MON,s.byMonth,PAL[0]);mk('c2','line',MON,s.pgMonth,'#8b6fd633')}
     else{mk('c1','bar',WD,s.wd,PAL[0]);const bp=s.rd.filter(b=>b.pages);mk('c2','bar',bp.map(b=>b.title.slice(0,12)),bp.map(b=>b.pages),PAL[4])}
-    mk('c3','bar',['1★','2★','3★','4★','5★'],s.ratings,[PAL[7],PAL[3],PAL[5],PAL[2],PAL[0]]);
+    mk('c3','bar',['½','1','1½','2','2½','3','3½','4','4½','5'],s.ratings,[PAL[7],PAL[7],PAL[3],PAL[3],PAL[5],PAL[5],PAL[2],PAL[2],PAL[0],PAL[0]]);
     const g=s.genres.slice(0,8);mk('c4','doughnut',g.map(x=>x[0]),g.map(x=>x[1]),PAL);
     const bk=[['<200',0,200],['200-300',200,300],['300-400',300,400],['400-500',400,500],['500+',500,1e5]];
     mk('c5','bar',bk.map(b=>b[0]),bk.map(b=>s.rd.filter(x=>x.pages>b[1]&&x.pages<=b[2]).length+(b[1]===0?s.rd.filter(x=>x.pages>0&&x.pages<=0).length:0)),PAL[4]);
@@ -207,6 +237,8 @@ function draw(s){
     mk('c7','doughnut',['First reads','Rereads'],[s.n-s.re,s.re],[PAL[0],PAL[1]]);
     const yrs=count(books.filter(b=>b.shelf==='read'&&b.read).map(b=>b.read.getUTCFullYear())).sort((a,b)=>a[0]-b[0]);
     mk('c8','bar',yrs.map(y=>y[0]),yrs.map(y=>y[1]),PAL[3]);
+    const rv=s.revs.slice().sort((a,b)=>(b.read||0)-(a.read||0)).slice(0,12).reverse();
+    mk('c9','bar',rv.map(b=>b.title.length>12?b.title.slice(0,11)+'…':b.title),rv.map(b=>wc(b.review)),PAL[1]);
   }
   const gy=isLong(period)&&period!=='all'?+period:NOW.getUTCFullYear(),g=goals[gy],el=document.getElementById('g1');
   if(g&&el){
@@ -239,7 +271,7 @@ async function story(){
     if(img)x.drawImage(img,cx,cy,cw,ch);else{x.fillStyle='#8b6fd6';x.font='900 160px Fraunces';x.fillText(s.best.title.charAt(0),W/2,cy+270)}
     x.restore();x.fillStyle='#fff';
     x.font='900 58px Fraunces';const n=wrap(s.best.title,1380,880,66,2);
-    x.font='700 40px Nunito';x.fillText(s.best.author+'   '+'★'.repeat(s.best.rating),W/2,1380+n*66+64);
+    x.font='700 40px Nunito';x.fillText(s.best.author+'   '+'★ '+fmtR(s.best.rating),W/2,1380+n*66+64);
   }
   const tg=s.genres.slice(0,3).map(a=>a[0]);
   x.font='800 40px Nunito';
@@ -286,7 +318,7 @@ function start(){
 }
 $('#period').onchange=e=>{period=e.target.value;render()};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
-$('#reset').onclick=()=>{try{localStorage.removeItem('gr-csv')}catch(e){}location.reload()};
+$('#reset').onclick=()=>{try{localStorage.removeItem('gr-csv');localStorage.removeItem('gr-raw')}catch(e){}location.reload()};
 $('#file').onchange=e=>e.target.files[0]&&e.target.files[0].text().then(t=>load(t));
 $('#demo').onclick=demo;
 document.body.addEventListener('click',e=>{
@@ -312,4 +344,9 @@ const dz=$('#drop');
 ['dragover','dragenter'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];f&&f.text().then(t=>load(t))});
-try{const saved=localStorage.getItem('gr-csv');if(saved)load(saved,false);else if(ls('gr-mine',[]).length){raw=[];books=applyFixes();start()}}catch(e){}
+try{
+  const saved=localStorage.getItem('gr-csv'),lr=localStorage.getItem('gr-raw');
+  if(saved){load(saved,false);saveRawLocal()}
+  else if(lr){raw=JSON.parse(lr).map(b=>({...b,read:b.read?new Date(b.read):null,added:b.added?new Date(b.added):null}));books=applyFixes();start()}
+  else if(ls('gr-mine',[]).length){raw=[];books=applyFixes();start()}
+}catch(e){}

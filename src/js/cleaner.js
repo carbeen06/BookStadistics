@@ -46,7 +46,7 @@ function ctrl(b,t){
   if(t==='date')c=`<input type="date" data-f="date" value="${b.read?iso(b.read):''}" aria-label="Read date" min="1900-01-01"><button class="btn sm" data-act="setdate">Set</button>${ok?'<button class="btn alt sm" data-act="useadded">Use date added</button>':''}`;
   if(t==='shelf')c='<button class="btn alt sm" data-act="markread">Mark as read</button>';
   if(t==='pages')c='<input type="number" min="1" data-f="pages" placeholder="Pages" style="width:90px" aria-label="Pages">';
-  if(t==='rating')c=`<select data-f="rating" aria-label="Rating"><option value="">Rate</option>${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select>`;
+  if(t==='rating')c='<input data-f="rating" inputmode="decimal" placeholder="0-5" style="width:80px" aria-label="Rating">';
   return c+'<button class="btn alt sm" data-act="hide" title="Hide from all stats">Hide</button>';
 }
 
@@ -80,7 +80,7 @@ function fixBook(id,p){
 }
 function exportCsv(){
   const d=x=>x&&!isNaN(x)?iso(x).replace(/-/g,'/'):'';
-  const rows=books.map(b=>({'Book Id':b.id,Title:b.title,Author:b.author,'My Rating':b.rating,'Average Rating':b.avg,'Number of Pages':b.pages,'Original Publication Year':b.pub||'','Date Read':d(b.read),'Date Added':d(b.added),Bookshelves:b.shelves.join(', '),'My Review':encRev(b.review),'Exclusive Shelf':b.shelf,ISBN13:b.isbn?`="${b.isbn}"`:''}));
+  const rows=books.map(b=>({'Book Id':b.id,Title:b.title,Author:b.author,'My Rating':Math.round(b.rating||0),'Exact Rating':b.rating||0,'Average Rating':b.avg,'Number of Pages':b.pages,'Original Publication Year':b.pub||'','Date Read':d(b.read),'Date Added':d(b.added),Bookshelves:b.shelves.join(', '),'My Review':encRev(b.review),'Exclusive Shelf':b.shelf,ISBN13:b.isbn?`="${b.isbn}"`:''}));
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+Papa.unparse(rows)],{type:'text/csv;charset=utf-8'}));
   a.download='goodreads_cleaned.csv';a.click();
@@ -96,7 +96,7 @@ document.body.addEventListener('change',e=>{
   if(!row||!t.dataset.f)return;
   const id=row.dataset.id,v=t.value;
   if(t.dataset.f==='pages'&&+v>0)fixBook(id,{pages:+v});
-  else if(t.dataset.f==='rating'&&v)fixBook(id,{rating:+v});
+  else if(t.dataset.f==='rating'&&parseR(v)>0)fixBook(id,{rating:parseR(v)});
 });
 
 document.body.addEventListener('click',e=>{

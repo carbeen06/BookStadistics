@@ -11,7 +11,7 @@ function openAdd(b){
   $('#at').value=b?b.title:'';$('#aa').value=b?b.author:'';
   $('#at').readOnly=$('#aa').readOnly=!!b;
   $('#ap').value=b&&b.pages?b.pages:'';
-  $('#as').value='read';$('#ar').value='';$('#ad').value=today();$('#arv').value=b&&b.review?b.review:'';
+  $('#as').value='read';$('#ar').value=b&&b.rating?fmtR(b.rating):'';$('#ad').value=today();$('#arv').value=b&&b.review?b.review:'';
   $('#asq').value='';$('#asres').innerHTML='';
   $('#adone').classList.remove('hide');
   $('#addm').classList.remove('hide');
@@ -39,8 +39,9 @@ function pickSr(el){
 
 function saveAdd(){
   const title=$('#at').value.trim(),shelf=$('#as').value,date=$('#ad').value,pages=+$('#ap').value||0;
-  const rating=shelf==='read'?(+$('#ar').value||0):0,review=shelf==='read'?$('#arv').value.trim():'';
+  const rating=shelf==='read'?(parseR($('#ar').value)||0):0,review=shelf==='read'?$('#arv').value.trim():'';
   if(!title){alert('Please add a title.');return}
+  if(shelf==='read'&&$('#ar').value.trim()&&parseR($('#ar').value)===null){alert('The rating must be a number from 0 to 5, like 4.5 or 3.74.');return}
   if(shelf==='read'&&!okDate(date)){alert('Please enter a complete read date with a valid year, like 2026-03-15.');return}
   const read=shelf==='read'?date:null,m=ls('gr-mine',[]);
   if(addState.editId){
@@ -83,13 +84,16 @@ function openRev(b){
   revId=ckey(b);
   $('#revt').textContent='Review: '+b.title;
   $('#revtx').value=b.review||'';
+  $('#revr').value=b.rating?fmtR(b.rating):'';
   $('#revm').classList.remove('hide');
   setTimeout(()=>$('#revtx').focus(),50);
 }
 function saveRev(){
-  const v=$('#revtx').value.trim(),m=ls('gr-mine',[]),i=m.findIndex(x=>x.id===revId);
-  if(i>=0){m[i].review=v;sv('gr-mine',m)}
-  else{fixes[revId]={...(fixes[revId]||{}),review:v};sv('gr-fixes',fixes)}
+  const v=$('#revtx').value.trim(),rt=$('#revr').value.trim()?parseR($('#revr').value):0;
+  if(rt===null){alert('The rating must be a number from 0 to 5, like 4.5 or 3.74.');return}
+  const m=ls('gr-mine',[]),i=m.findIndex(x=>x.id===revId);
+  if(i>=0){m[i].review=v;m[i].rating=rt;sv('gr-mine',m)}
+  else{fixes[revId]={...(fixes[revId]||{}),review:v,rating:rt};sv('gr-fixes',fixes)}
   $('#revm').classList.add('hide');
   books=applyFixes();render();view(curView);
 }
