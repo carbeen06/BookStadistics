@@ -16,9 +16,12 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const count=a=>{const m={};a.forEach(x=>m[x]=(m[x]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
 const cov=(b,c='')=>`<div class="cov ${c}" style="background:${SOFT[b.title.length%6]}"><span>${esc(b.title.charAt(0))}</span>${b.isbn?`<img loading="lazy" alt="" src="https://covers.openlibrary.org/b/isbn/${b.isbn}-M.jpg?default=false" onerror="this.remove()">`:''}</div>`;
 
+/* Reviews: Goodreads stores them as HTML-ish text in "My Review". We keep plain text with real line breaks. */
+const decRev=h=>(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<\/?(?:i|b|em|strong|a|p|div|span|u|s|blockquote|ul|ol|li|h[1-6])(?:\s[^>]*)?>/gi,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&').trim();
+const encRev=t=>(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\r?\n/g,'<br/>');
 function norm(r){
   const d=r['Date Read']?new Date(r['Date Read'].replace(/\//g,'-')):null;
-  return{reads:+r['Read Count']||0,id:r['Book Id']||((r['Title']||'')+'|'+(r['Author']||'')),rawDate:r['Date Read']||'',added:r['Date Added']?new Date(r['Date Added'].replace(/\//g,'-')):null,title:r['Title']||'',author:r['Author']||'',rating:+r['My Rating']||0,avg:+r['Average Rating']||0,
+  return{review:decRev(r['My Review']),reads:+r['Read Count']||0,id:r['Book Id']||((r['Title']||'')+'|'+(r['Author']||'')),rawDate:r['Date Read']||'',added:r['Date Added']?new Date(r['Date Added'].replace(/\//g,'-')):null,title:r['Title']||'',author:r['Author']||'',rating:+r['My Rating']||0,avg:+r['Average Rating']||0,
     pages:+r['Number of Pages']||0,pub:+(r['Original Publication Year']||r['Year Published'])||0,
     read:d&&!isNaN(d)?d:null,shelf:r['Exclusive Shelf'],
     shelves:(r['Bookshelves']||'').split(',').map(s=>s.trim()).filter(Boolean),isbn:clean(r['ISBN13'])||clean(r['ISBN'])};
@@ -116,7 +119,8 @@ function wrappedHtml(s){
   ].join('');
 }
 
-const bookRow=b=>`<div class="row">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★'.repeat(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}${b.shelf==='to-read'?`<br><button class="btn alt sm" data-start="${esc(ckey(b))}">Start</button>`:b.shelf==='currently-reading'?`<br><button class="btn sm" data-fin="${esc(ckey(b))}">Finish</button>`:''}</div></div>`;
+const revHtml=b=>b.review?`<details class="rev"><summary>📝 Review</summary><div>${esc(b.review)}</div></details>`:'';
+const bookRow=b=>`<div class="row${b.review?' hasrev':''}">${cov(b)}<div class="t"><b>${b.reread?'↻ ':''}${esc(b.title)}</b><small>${esc(b.author)}</small></div><div class="r">${b.rating?'★'.repeat(b.rating)+'<br>':''}${b.read?b.read.toISOString().slice(0,10):cap(b.shelf||'')}${b.shelf==='to-read'?`<br><button class="btn alt sm" data-start="${esc(ckey(b))}">Start</button>`:b.shelf==='currently-reading'?`<br><button class="btn sm" data-fin="${esc(ckey(b))}">Finish</button>`:b.shelf==='read'?`<br><button class="btn alt sm" data-rev="${esc(ckey(b))}">${b.review?'Edit review':'Add review'}</button>`:''}</div>${revHtml(b)}</div>`;
 
 function mostRe(){
   const m={};
@@ -151,13 +155,13 @@ function libHtml(){
   const sh=[...new Set(books.flatMap(b=>b.shelves))].filter(x=>!SYS.includes(x)).sort();
   return`<div class="page"><h2 style="font-family:Fraunces,serif;margin-bottom:10px;color:var(--deep)">Library <span class="muted" id="libn"></span></h2>
   <div class="ctrl"><input type="search" id="lq" placeholder="Search title or author">
-   <select id="lshelf"><option value="all">All books</option><option value="read">Read</option><option value="to-read">To read</option><option value="currently-reading">Currently reading</option>${sh.map(x=>`<option value="c:${esc(x)}">Shelf: ${esc(x)}</option>`).join('')}</select>
+   <select id="lshelf"><option value="all">All books</option><option value="reviewed">With a review</option><option value="read">Read</option><option value="to-read">To read</option><option value="currently-reading">Currently reading</option>${sh.map(x=>`<option value="c:${esc(x)}">Shelf: ${esc(x)}</option>`).join('')}</select>
    <select id="lsort"><option value="date">Newest read</option><option value="title">Title A-Z</option><option value="author">Author A-Z</option><option value="rating">My rating</option><option value="pages">Longest</option></select></div>
   <div class="card" id="llist"></div></div>`;
 }
 function libList(){
   const q=lib.q.toLowerCase();
-  let r=books.filter(b=>(lib.shelf==='all'||(lib.shelf.startsWith('c:')?b.shelves.includes(lib.shelf.slice(2)):b.shelf===lib.shelf))&&(b.title+' '+b.author).toLowerCase().includes(q));
+  let r=books.filter(b=>(lib.shelf==='all'||(lib.shelf==='reviewed'?!!b.review:lib.shelf.startsWith('c:')?b.shelves.includes(lib.shelf.slice(2)):b.shelf===lib.shelf))&&(b.title+' '+b.author+' '+(b.review||'')).toLowerCase().includes(q));
   const f={date:(a,b)=>(b.read||0)-(a.read||0),title:(a,b)=>a.title.localeCompare(b.title),author:(a,b)=>a.author.localeCompare(b.author),rating:(a,b)=>b.rating-a.rating,pages:(a,b)=>b.pages-a.pages}[lib.sort];
   r.sort(f);
   $('#libn').textContent=`(${r.length})`;

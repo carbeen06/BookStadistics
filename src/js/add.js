@@ -11,7 +11,7 @@ function openAdd(b){
   $('#at').value=b?b.title:'';$('#aa').value=b?b.author:'';
   $('#at').readOnly=$('#aa').readOnly=!!b;
   $('#ap').value=b&&b.pages?b.pages:'';
-  $('#as').value='read';$('#ar').value='';$('#ad').value=today();
+  $('#as').value='read';$('#ar').value='';$('#ad').value=today();$('#arv').value=b&&b.review?b.review:'';
   $('#asq').value='';$('#asres').innerHTML='';
   $('#adone').classList.remove('hide');
   $('#addm').classList.remove('hide');
@@ -39,16 +39,16 @@ function pickSr(el){
 
 function saveAdd(){
   const title=$('#at').value.trim(),shelf=$('#as').value,date=$('#ad').value,pages=+$('#ap').value||0;
-  const rating=shelf==='read'?(+$('#ar').value||0):0;
+  const rating=shelf==='read'?(+$('#ar').value||0):0,review=shelf==='read'?$('#arv').value.trim():'';
   if(!title){alert('Please add a title.');return}
   if(shelf==='read'&&!okDate(date)){alert('Please enter a complete read date with a valid year, like 2026-03-15.');return}
   const read=shelf==='read'?date:null,m=ls('gr-mine',[]);
   if(addState.editId){
     const id=addState.editId,i=m.findIndex(x=>x.id===id);
-    if(i>=0){Object.assign(m[i],{shelf,rating,read,pages:pages||m[i].pages});sv('gr-mine',m)}
-    else{fixes[id]={...(fixes[id]||{}),shelf,...(read?{read}:{}),...(rating?{rating}:{}),...(pages?{pages}:{})};sv('gr-fixes',fixes)}
+    if(i>=0){Object.assign(m[i],{shelf,rating,read,review,pages:pages||m[i].pages});sv('gr-mine',m)}
+    else{fixes[id]={...(fixes[id]||{}),shelf,...(read?{read}:{}),...(rating?{rating}:{}),...(review?{review}:{}),...(pages?{pages}:{})};sv('gr-fixes',fixes)}
   }else{
-    m.push({id:'my-'+Date.now(),title,author:$('#aa').value.trim(),rating,avg:0,pages,pub:addState.pub||0,read,shelf,shelves:[],isbn:addState.isbn||'',reads:0,added:today(),mine:true});
+    m.push({id:'my-'+Date.now(),title,author:$('#aa').value.trim(),rating,avg:0,pages,pub:addState.pub||0,read,shelf,shelves:[],isbn:addState.isbn||'',reads:0,review,added:today(),mine:true});
     sv('gr-mine',m);
   }
   closeAdd();books=applyFixes();lib.q=title;lib.shelf='all';render();view('lib');
@@ -69,7 +69,27 @@ document.body.addEventListener('click',e=>{
   else if(id==='empty'){raw=[];books=applyFixes();start();view('lib');openAdd()}
   else if(sr)pickSr(sr);
   else if(t.dataset&&t.dataset.fin){const b=books.find(x=>ckey(x)===t.dataset.fin);if(b)openAdd(b)}
+  else if(t.dataset&&t.dataset.rev){const b=books.find(x=>ckey(x)===t.dataset.rev);if(b)openRev(b)}
+  else if(id==='revsave')saveRev();
+  else if(id==='revcancel')$('#revm').classList.add('hide');
   else if(t.dataset&&t.dataset.start)setShelf(t.dataset.start,'currently-reading');
 });
 document.body.addEventListener('keydown',e=>{if(e.target.id==='asq'&&e.key==='Enter'){e.preventDefault();searchOL()}});
 document.body.addEventListener('change',e=>{if(e.target.id==='as')$('#adone').classList.toggle('hide',e.target.value!=='read')});
+
+/* Reviews: no length limit, any text and emojis. Stored in the book (own books) or in fixes (CSV books). */
+let revId=null;
+function openRev(b){
+  revId=ckey(b);
+  $('#revt').textContent='Review: '+b.title;
+  $('#revtx').value=b.review||'';
+  $('#revm').classList.remove('hide');
+  setTimeout(()=>$('#revtx').focus(),50);
+}
+function saveRev(){
+  const v=$('#revtx').value.trim(),m=ls('gr-mine',[]),i=m.findIndex(x=>x.id===revId);
+  if(i>=0){m[i].review=v;sv('gr-mine',m)}
+  else{fixes[revId]={...(fixes[revId]||{}),review:v};sv('gr-fixes',fixes)}
+  $('#revm').classList.add('hide');
+  books=applyFixes();render();view(curView);
+}

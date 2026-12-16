@@ -14,6 +14,7 @@ function applyFixes(){
     if(f.read)o.read=new Date(f.read+'T00:00:00Z');
     if(f.pages!=null)o.pages=f.pages;
     if(f.rating!=null)o.rating=f.rating;
+    if(f.review!=null)o.review=f.review;
     if(f.shelf)o.shelf=f.shelf;
     if(f.hide)return;
     out.push(o);
@@ -79,9 +80,9 @@ function fixBook(id,p){
 }
 function exportCsv(){
   const d=x=>x&&!isNaN(x)?iso(x).replace(/-/g,'/'):'';
-  const rows=books.map(b=>({'Book Id':b.id,Title:b.title,Author:b.author,'My Rating':b.rating,'Average Rating':b.avg,'Number of Pages':b.pages,'Original Publication Year':b.pub||'','Date Read':d(b.read),'Date Added':d(b.added),Bookshelves:b.shelves.join(', '),'Exclusive Shelf':b.shelf,ISBN13:b.isbn?`="${b.isbn}"`:''}));
+  const rows=books.map(b=>({'Book Id':b.id,Title:b.title,Author:b.author,'My Rating':b.rating,'Average Rating':b.avg,'Number of Pages':b.pages,'Original Publication Year':b.pub||'','Date Read':d(b.read),'Date Added':d(b.added),Bookshelves:b.shelves.join(', '),'My Review':encRev(b.review),'Exclusive Shelf':b.shelf,ISBN13:b.isbn?`="${b.isbn}"`:''}));
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([Papa.unparse(rows)],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+Papa.unparse(rows)],{type:'text/csv;charset=utf-8'}));
   a.download='goodreads_cleaned.csv';a.click();
 }
 

@@ -135,6 +135,7 @@ function initSync(){
     if(r.status===404&&/database/i.test(m)&&/does not exist/i.test(m))return{t:'The Firestore database (default) does not exist in project "'+cfg.projectId+'". Create it in Firestore Database > Create database (Standard edition, Native mode).',bad:true};
     if(r.status===404)return{t:'Firestore works. Your cloud document does not exist yet: press Upload now.'};
     if(/project/i.test(m)&&/not found|deleted/i.test(m))return{t:'Project "'+cfg.projectId+'" was not found. Check projectId in firebase-config.js.',bad:true};
+    if(r.status===403&&/permission denied on the service/i.test(m))return{t:'Google blocks this key or project from using Firestore ("'+m+'"). This is not the rules. In Google Cloud > APIs & Services, check that Cloud Firestore API is enabled and that the API key starting with '+String(cfg.apiKey).slice(0,8)+' is not restricted to other APIs.',bad:true};
     if(r.status===403&&/has not been used|disabled/i.test(m))return{t:'The Cloud Firestore API is disabled for this project. Create the database in Firestore Database to enable it.',bad:true};
     if(r.status===403&&/insufficient permissions/i.test(m))return{t:'The Firestore rules refuse this account (server: "'+m+'"). In Firestore Database > Rules, press Publish, then check it in the Rules playground.',bad:true};
     if(r.status===400&&/api key/i.test(m))return{t:'The apiKey in firebase-config.js is wrong.',bad:true};
