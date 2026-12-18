@@ -318,7 +318,7 @@ function start(){
 }
 $('#period').onchange=e=>{period=e.target.value;render()};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
-$('#reset').onclick=()=>{try{localStorage.removeItem('gr-csv');localStorage.removeItem('gr-raw')}catch(e){}location.reload()};
+if($('#reset'))$('#reset').onclick=()=>{try{localStorage.removeItem('gr-csv');localStorage.removeItem('gr-raw')}catch(e){}location.reload()};
 $('#file').onchange=e=>e.target.files[0]&&e.target.files[0].text().then(t=>load(t));
 $('#demo').onclick=demo;
 document.body.addEventListener('click',e=>{

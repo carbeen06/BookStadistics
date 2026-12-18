@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#8b6fd6">
 <title>My Reading Tracker</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/styles.css?v=5">
+<link rel="stylesheet" href="css/styles.css?v=6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,10 +20,9 @@
 </head>
 <body>
 <header class="hide" id="hd">
-  <div class="logo">📚<span> Reading Wrapped</span></div>
+  <div class="logo">📚<span> Reading Tracker</span></div>
   <select id="period" aria-label="Period"></select>
   <button class="ic hide" id="acct" aria-label="Account and sync" title="Account and sync">☁️</button>
-  <button class="ic" id="reset" title="Load another file" aria-label="Load another file">↺</button>
 </header>
 <main>
   <section id="land" class="view">
@@ -37,7 +36,7 @@
       <p style="margin-top:12px"><button class="btn alt" id="empty">Start from scratch, no CSV</button></p>
       <p style="margin-top:12px"><button class="btn hide" id="signin">☁️ Sign in to load your synced library</button></p>
       <p class="muted" id="landstat" style="margin-top:8px"></p>
-      <p class="muted" style="font-size:.75rem;margin-top:14px">App version 5</p>
+      <p class="muted" style="font-size:.75rem;margin-top:14px">App version 6</p>
     </div>
   </section>
   <div id="wrapped" class="view hide"></div>
@@ -101,11 +100,11 @@
   <div><a class="btn" id="sdl" download="my-reading-wrapped.png">Save image</a> <button class="btn alt" id="sshare">Share</button> <button class="btn alt" id="sclose">Close</button></div>
 </div>
 
-<script src="js/cleaner.js?v=5"></script>
-<script src="js/add.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
-<script src="js/firebase-config.js?v=5"></script>
-<script type="module" src="js/sync.js?v=5"></script>
+<script src="js/cleaner.js?v=6"></script>
+<script src="js/add.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
+<script src="js/firebase-config.js?v=6"></script>
+<script type="module" src="js/sync.js?v=6"></script>
 <script>
 (function(){
   var n=0,iv=setInterval(function(){
